@@ -1,0 +1,16 @@
+# Dépendances et résultats de build de mon Mac (Docker les refait lui-même)
+node_modules/
+dist/
+.angular/
+
+# Fichiers de l'éditeur et du système
+.vscode/
+.DS_Store
+
+# Secrets éventuels
+.env
+*.env
+
+# Docker lui-même
+Dockerfile
+.dockerignore
