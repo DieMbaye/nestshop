@@ -1,0 +1,25 @@
+# Secrets : ne jamais les mettre dans l'image
+.env
+*.env
+!.env.example
+
+# Environnement Python de mon Mac (inutile et incompatible dans le conteneur)
+.venv/
+__pycache__/
+*.pyc
+
+# Tests et rapports (pas utiles en production)
+tests/
+.pytest_cache/
+.coverage
+reports/
+pytest.ini
+requirements-dev.txt
+
+# Fichiers du système et de l'éditeur
+.DS_Store
+.vscode/
+
+# Docker lui-même
+Dockerfile
+.dockerignore
