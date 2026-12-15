@@ -1,3 +1,30 @@
+// Envoie un message dans le salon Discord
+def notifier(String statut) {
+    def message = "${statut} NestShop | branche ${env.BRANCH_NAME} | build #${env.BUILD_NUMBER} | ${env.BUILD_URL}"
+    withCredentials([string(credentialsId: 'discord-webhook', variable: 'WEBHOOK')]) {
+        withEnv(["MESSAGE=${message}"]) {
+            sh 'curl -fsS --form-string "content=$MESSAGE" "$WEBHOOK" > /dev/null || echo "Notification non envoyée"'
+        }
+    }
+}
+
+// Vérifie que l'application répond sur /health (6 essais)
+def smokeTest(String port) {
+    sh """
+        for i in 1 2 3 4 5 6; do
+            if curl -fsS http://host.docker.internal:${port}/health; then
+                echo ""
+                echo "Smoke test OK sur le port ${port}"
+                exit 0
+            fi
+            echo "Tentative \$i échouée, nouvel essai dans 10 secondes"
+            sleep 10
+        done
+        echo "Smoke test ÉCHOUÉ sur le port ${port}"
+        exit 1
+    """
+}
+
 pipeline {
     agent any
 
@@ -100,20 +127,47 @@ pipeline {
         stage('Smoke test staging') {
             when { branch 'develop' }
             steps {
-                sh '''
-                    for i in 1 2 3 4 5 6; do
-                        if curl -fsS http://host.docker.internal:8085/health; then
-                            echo ""
-                            echo "Smoke test OK : le staging répond"
-                            exit 0
-                        fi
-                        echo "Tentative $i échouée, nouvel essai dans 10 secondes"
-                        sleep 10
-                    done
-                    echo "Smoke test ÉCHOUÉ"
-                    exit 1
-                '''
+                script { smokeTest('8085') }
             }
         }
+
+        stage('Validation production') {
+            when {
+                beforeInput true
+                branch 'main'
+            }
+            options { timeout(time: 30, unit: 'MINUTES') }
+            input {
+                message 'Déployer cette version en production ?'
+                ok 'Déployer'
+            }
+            steps {
+                echo 'Déploiement en production validé'
+            }
+        }
+
+        stage('Deploy production') {
+            when { branch 'main' }
+            environment {
+                POSTGRES_PASSWORD = credentials('prod-db-password')
+                APP_PORT          = '8086'
+            }
+            steps {
+                sh 'docker compose -p nestshop-prod -f docker-compose.deploy.yml up -d --wait --wait-timeout 180'
+            }
+        }
+
+        stage('Smoke test production') {
+            when { branch 'main' }
+            steps {
+                script { smokeTest('8086') }
+            }
+        }
+    }
+
+    post {
+        success { script { notifier('✅ Succès') } }
+        failure { script { notifier('❌ Échec') } }
+        aborted { script { notifier('⏹️ Annulé') } }
     }
 }
