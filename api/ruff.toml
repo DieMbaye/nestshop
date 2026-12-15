@@ -1,3 +1,7 @@
+[lint.flake8-bugbear]
+# Depends() dans les paramètres est la façon standard d'écrire FastAPI
+extend-immutable-calls = ["fastapi.Depends"]
+
 [lint.per-file-ignores]
 # conftest.py doit définir DATABASE_URL AVANT d'importer l'application
 "tests/conftest.py" = ["E402"]

@@ -1,6 +1,5 @@
 import app.main as main_module
 
-
 # ---------- Santé ----------
 
 def test_health_ok(client):
