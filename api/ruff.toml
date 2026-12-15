@@ -1,0 +1,3 @@
+[lint.per-file-ignores]
+# conftest.py doit définir DATABASE_URL AVANT d'importer l'application
+"tests/conftest.py" = ["E402"]
