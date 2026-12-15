@@ -11,6 +11,8 @@ pipeline {
         API_IMAGE      = "${DOCKERHUB_USER}/nestshop-api"
         FRONT_IMAGE    = "${DOCKERHUB_USER}/nestshop-frontend"
         PY_IMAGE       = 'python:3.13-slim-trixie'
+        POSTGRES_USER  = 'nestshop'
+        POSTGRES_DB    = 'nestshop'
     }
 
     stages {
@@ -61,6 +63,7 @@ pipeline {
                 sh '''
                     docker build -t "$API_IMAGE:$IMAGE_TAG" api
                     docker build -t "$FRONT_IMAGE:$IMAGE_TAG" frontend
+                    docker build -t "nestshop-db:$IMAGE_TAG" db
                 '''
             }
         }
@@ -80,6 +83,36 @@ pipeline {
             }
             post {
                 always { sh 'docker logout || true' }
+            }
+        }
+
+        stage('Deploy staging') {
+            when { branch 'develop' }
+            environment {
+                POSTGRES_PASSWORD = credentials('staging-db-password')
+                APP_PORT          = '8085'
+            }
+            steps {
+                sh 'docker compose -p nestshop-staging -f docker-compose.deploy.yml up -d --wait --wait-timeout 180'
+            }
+        }
+
+        stage('Smoke test staging') {
+            when { branch 'develop' }
+            steps {
+                sh '''
+                    for i in 1 2 3 4 5 6; do
+                        if curl -fsS http://host.docker.internal:8085/health; then
+                            echo ""
+                            echo "Smoke test OK : le staging répond"
+                            exit 0
+                        fi
+                        echo "Tentative $i échouée, nouvel essai dans 10 secondes"
+                        sleep 10
+                    done
+                    echo "Smoke test ÉCHOUÉ"
+                    exit 1
+                '''
             }
         }
     }
