@@ -17,7 +17,7 @@ def health():
     try:
         with engine.connect() as connexion:
             connexion.execute(text("SELECT 1"))
-    except Exception:
+    except Exception:  # noqa: BLE001 - toute erreur signifie "base indisponible"
         return JSONResponse(
             status_code=503,
             content={"status": "error", "database": "indisponible"},
