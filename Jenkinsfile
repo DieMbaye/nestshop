@@ -28,10 +28,12 @@ pipeline {
         stage('Lint') {
             steps {
                 sh '''
+                    RUFF_REQ=$(grep -i '^ruff==' api/requirements-dev.txt)
+                    echo "Version de ruff : $RUFF_REQ"
                     docker run --rm --volumes-from jenkins \
                       -v nestshop-pip-cache:/root/.cache/pip \
                       -w "$WORKSPACE/api" "$PY_IMAGE" \
-                      sh -c "pip install --quiet $(grep -i '^ruff==' requirements-dev.txt) && ruff check app tests"
+                      sh -c "pip install --quiet $RUFF_REQ && ruff check app tests"
                 '''
             }
         }
