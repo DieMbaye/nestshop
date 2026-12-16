@@ -61,7 +61,7 @@ pipeline {
             steps {
                 sh '''
                     mkdir -p reports
-                    docker run --rm --user root --volumes-from jenkins \
+                    docker run --rm --user 0:0 --volumes-from jenkins \
                       -w "$WORKSPACE" "$GITLEAKS_IMAGE" \
                       git --config .gitleaks.toml --redact -v \
                       --report-format json --report-path reports/gitleaks-report.json .
@@ -188,10 +188,10 @@ pipeline {
             steps {
                 sh '''
                     mkdir -p reports
-                    docker run --rm --user root --volumes-from jenkins \
+                    docker run --rm --user 0:0 --volumes-from jenkins \
                       -w "$WORKSPACE" "$SYFT_IMAGE" \
                       "docker:$API_IMAGE:$IMAGE_TAG" -o cyclonedx-json=reports/sbom-nestshop-api.cdx.json
-                    docker run --rm --user root --volumes-from jenkins \
+                    docker run --rm --user 0:0 --volumes-from jenkins \
                       -w "$WORKSPACE" "$SYFT_IMAGE" \
                       "docker:$FRONT_IMAGE:$IMAGE_TAG" -o cyclonedx-json=reports/sbom-nestshop-frontend.cdx.json
                 '''
