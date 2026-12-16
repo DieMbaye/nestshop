@@ -39,6 +39,8 @@ pipeline {
         FRONT_IMAGE    = "${DOCKERHUB_USER}/nestshop-frontend"
         PY_IMAGE       = 'python:3.13-slim-trixie'
         GITLEAKS_IMAGE = 'zricethezav/gitleaks:v8.30.1'
+        TRIVY_IMAGE    = 'aquasec/trivy:0.77.0'
+        SYFT_IMAGE     = 'anchore/syft:v1.58.0'
         POSTGRES_USER  = 'nestshop'
         POSTGRES_DB    = 'nestshop'
     }
@@ -121,14 +123,83 @@ pipeline {
             }
         }
 
+        stage('Dépendances (Trivy fs)') {
+            steps {
+                sh '''
+                    mkdir -p reports
+                    docker run --rm --volumes-from jenkins \
+                      -v trivy-cache:/root/.cache \
+                      -w "$WORKSPACE" "$TRIVY_IMAGE" \
+                      fs --scanners vuln --no-progress \
+                      --format table --output reports/trivy-fs.txt .
+                    cat reports/trivy-fs.txt
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'reports/trivy-fs.txt', allowEmptyArchive: true
+                }
+            }
+        }
+
         stage('Build') {
-            when { anyOf { branch 'develop'; branch 'main' } }
             steps {
                 sh '''
                     docker build -t "$API_IMAGE:$IMAGE_TAG" api
                     docker build -t "$FRONT_IMAGE:$IMAGE_TAG" frontend
                     docker build -t "nestshop-db:$IMAGE_TAG" db
                 '''
+            }
+        }
+
+        stage('Images (Trivy)') {
+            steps {
+                sh '''
+                    mkdir -p reports
+                    # 1. Rapport complet (HIGH et CRITICAL) pour chaque image
+                    for IMG in "$API_IMAGE:$IMAGE_TAG" "$FRONT_IMAGE:$IMAGE_TAG" "nestshop-db:$IMAGE_TAG"; do
+                        NOM=$(echo "$IMG" | sed 's#.*/##; s#:.*##')
+                        docker run --rm --volumes-from jenkins \
+                          -v trivy-cache:/root/.cache \
+                          -w "$WORKSPACE" "$TRIVY_IMAGE" \
+                          image --no-progress --severity HIGH,CRITICAL \
+                          --format table --output "reports/trivy-$NOM.txt" "$IMG"
+                    done
+
+                    # 2. Barrière : on bloque si une faille CRITIQUE corrigeable est trouvée
+                    for IMG in "$API_IMAGE:$IMAGE_TAG" "$FRONT_IMAGE:$IMAGE_TAG"; do
+                        echo "=== Barrière Trivy : $IMG ==="
+                        docker run --rm --volumes-from jenkins \
+                          -v trivy-cache:/root/.cache \
+                          "$TRIVY_IMAGE" \
+                          image --no-progress --severity CRITICAL --ignore-unfixed \
+                          --exit-code 1 "$IMG"
+                    done
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'reports/trivy-*.txt', allowEmptyArchive: true
+                }
+            }
+        }
+
+        stage('SBOM (Syft)') {
+            steps {
+                sh '''
+                    mkdir -p reports
+                    docker run --rm --user root --volumes-from jenkins \
+                      -w "$WORKSPACE" "$SYFT_IMAGE" \
+                      "docker:$API_IMAGE:$IMAGE_TAG" -o cyclonedx-json=reports/sbom-nestshop-api.cdx.json
+                    docker run --rm --user root --volumes-from jenkins \
+                      -w "$WORKSPACE" "$SYFT_IMAGE" \
+                      "docker:$FRONT_IMAGE:$IMAGE_TAG" -o cyclonedx-json=reports/sbom-nestshop-frontend.cdx.json
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'reports/sbom-*.json', allowEmptyArchive: true
+                }
             }
         }
 
