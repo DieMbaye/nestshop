@@ -38,6 +38,7 @@ pipeline {
         API_IMAGE      = "${DOCKERHUB_USER}/nestshop-api"
         FRONT_IMAGE    = "${DOCKERHUB_USER}/nestshop-frontend"
         PY_IMAGE       = 'python:3.13-slim-trixie'
+        GITLEAKS_IMAGE = 'zricethezav/gitleaks:v8.30.1'
         POSTGRES_USER  = 'nestshop'
         POSTGRES_DB    = 'nestshop'
     }
@@ -51,6 +52,23 @@ pipeline {
                     env.IMAGE_TAG = "${env.BUILD_NUMBER}-${env.GIT_SHORT}"
                 }
                 echo "Branche : ${env.BRANCH_NAME} | Tag des images : ${env.IMAGE_TAG}"
+            }
+        }
+
+        stage('Secrets (Gitleaks)') {
+            steps {
+                sh '''
+                    mkdir -p reports
+                    docker run --rm --user root --volumes-from jenkins \
+                      -w "$WORKSPACE" "$GITLEAKS_IMAGE" \
+                      git --config .gitleaks.toml --redact -v \
+                      --report-format json --report-path reports/gitleaks-report.json .
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'reports/gitleaks-report.json', allowEmptyArchive: true
+                }
             }
         }
 
@@ -80,6 +98,25 @@ pipeline {
                 always {
                     junit 'api/reports/junit.xml'
                     archiveArtifacts artifacts: 'api/reports/*.xml', allowEmptyArchive: true
+                }
+            }
+        }
+
+        stage('Qualité (SonarQube)') {
+            steps {
+                script {
+                    def scannerHome = tool 'sonar-scanner'
+                    withSonarQubeEnv('sonarqube') {
+                        sh "${scannerHome}/bin/sonar-scanner -Dsonar.projectVersion=${env.IMAGE_TAG}"
+                    }
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
                 }
             }
         }
