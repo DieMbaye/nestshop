@@ -41,6 +41,7 @@ pipeline {
         GITLEAKS_IMAGE = 'zricethezav/gitleaks:v8.30.1'
         TRIVY_IMAGE    = 'aquasec/trivy:0.77.0'
         SYFT_IMAGE     = 'anchore/syft:v1.58.0'
+        ZAP_IMAGE      = 'ghcr.io/zaproxy/zaproxy:stable'
         POSTGRES_USER  = 'nestshop'
         POSTGRES_DB    = 'nestshop'
     }
@@ -239,6 +240,23 @@ pipeline {
             }
         }
 
+        stage('Sécurité dynamique (ZAP)') {
+            when { branch 'develop' }
+            steps {
+                sh '''
+                    mkdir -p reports
+                    docker run --rm --volumes-from jenkins \
+                      -w "$WORKSPACE" "$ZAP_IMAGE" \
+                      sh -c "mkdir -p /zap/wrk && zap-baseline.py -t http://host.docker.internal:8085 -r zap-report.html -I ; cp /zap/wrk/zap-report.html reports/zap-report.html"
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'reports/zap-*.html', allowEmptyArchive: true
+                }
+            }
+        }
+
         stage('Validation production') {
             when {
                 beforeInput true
@@ -274,8 +292,8 @@ pipeline {
     }
 
     post {
-        success { script { notifier('✅ Succès') } }
-        failure { script { notifier('❌ Échec') } }
-        aborted { script { notifier('⏹️ Annulé') } }
+        success { script { notifier(' Succès') } }
+        failure { script { notifier(' Échec') } }
+        aborted { script { notifier('⏹ Annulé') } }
     }
 }
