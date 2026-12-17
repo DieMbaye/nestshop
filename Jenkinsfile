@@ -246,7 +246,7 @@ pipeline {
                 sh '''
                     mkdir -p reports
                     docker run --rm --volumes-from jenkins \
-                      -w "$WORKSPACE" "$ZAP_IMAGE" \
+                      --user 0:0 -w "$WORKSPACE" "$ZAP_IMAGE" \
                       sh -c "mkdir -p /zap/wrk && zap-baseline.py -t http://host.docker.internal:8085 -r zap-report.html -I ; cp /zap/wrk/zap-report.html reports/zap-report.html"
                 '''
             }
