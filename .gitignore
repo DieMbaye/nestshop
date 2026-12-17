@@ -17,3 +17,22 @@ dist/
 
 # macOS
 .DS_Store
+# Secrets : seuls les fichiers chiffrés par SOPS sont versionnés
+secrets/*
+!secrets/*.enc.yaml
+
+# Secrets : seuls les fichiers chiffrés par SOPS sont versionnés
+secrets/*
+!secrets/*.enc.yaml
+
+# Secrets : seuls les fichiers chiffrés par SOPS sont versionnés
+secrets/*
+!secrets/*.enc.yaml
+
+# Secrets : seuls les fichiers chiffrés par SOPS sont versionnés
+secrets/*
+!secrets/*.enc.yaml
+
+# Secrets : seuls les fichiers chiffrés par SOPS sont versionnés
+secrets/*
+!secrets/*.enc.yaml
