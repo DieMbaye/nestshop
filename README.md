@@ -1,4 +1,4 @@
-# NestShop
+# NestShop - boutique en ligne de produits artisanaux
 
 Boutique en ligne de produits artisanaux sénégalais.
 Projet de fin de formation DevOps & DevSecOps (DevNest Academy).
